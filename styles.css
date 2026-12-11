@@ -1,0 +1,67 @@
+.fileclip-wide-modal {
+  width: min(760px, 92vw);
+}
+
+.fileclip-modal-body {
+  margin-bottom: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.fileclip-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  border-top: 1px solid var(--background-modifier-border);
+  padding-top: 12px;
+}
+
+.fileclip-conflict-list {
+  max-height: 46vh;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  margin-bottom: 12px;
+}
+
+.fileclip-conflict-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.fileclip-conflict-row:last-child {
+  border-bottom: none;
+}
+
+.fileclip-conflict-info span {
+  margin-left: 8px;
+  color: var(--text-muted);
+  font-size: 0.9em;
+}
+
+.fileclip-progress {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.fileclip-progress-bar {
+  height: 100%;
+  width: 0;
+  background: var(--interactive-accent);
+  transition: width 0.15s ease;
+}
+
+.fileclip-log {
+  max-height: 60vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 0.85em;
+}

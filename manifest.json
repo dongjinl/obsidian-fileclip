@@ -1,0 +1,10 @@
+{
+  "id": "fileclip",
+  "name": "FileClip - 文件复制剪切粘贴",
+  "version": "1.0.0",
+  "minAppVersion": "1.15.0",
+  "description": "在 Obsidian 文件树与 Windows 资源管理器之间复制、剪切、粘贴文件与文件夹。",
+  "author": "董金龙",
+  "authorUrl": "",
+  "isDesktopOnly": true
+}
