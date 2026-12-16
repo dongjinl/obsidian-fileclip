@@ -1,7 +1,7 @@
 {
   "id": "fileclip",
   "name": "FileClip",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minAppVersion": "1.15.0",
   "description": "Copy, cut, and paste files and folders between the file explorer and Windows Explorer via the system clipboard.",
   "author": "董金龙",
