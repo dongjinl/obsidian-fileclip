@@ -29,7 +29,6 @@ import { listFilesRecursive, scanSource } from "./scanner";
 import type {
   ConflictAction,
   ConflictRow,
-  ErrorCode,
   FileClipSettings,
   FolderConflictAction,
   PasteResult,
@@ -285,7 +284,7 @@ export class FileOperations {
           for (const source of externalCutSources) {
             try {
               await this.deletion.recycleExternal(source);
-            } catch (error) {
+            } catch {
               result.failed++;
               result.problems.push(`${path.basename(source)}：${ERROR_MESSAGES.E_DELETE_SOURCE_FAILED}`);
             }
@@ -406,11 +405,7 @@ export class FileOperations {
       await adapter.mkdir(parent);
     }
     const bytes = await fs.readFile(sourceAbs);
-    const buffer = bytes.buffer.slice(
-      bytes.byteOffset,
-      bytes.byteOffset + bytes.byteLength,
-    ) as ArrayBuffer;
-    await adapter.writeBinary(destRel, buffer);
+    await adapter.writeBinary(destRel, Uint8Array.from(bytes).buffer);
     this.progressDone++;
     this.progressBytes += bytes.byteLength;
     this.progress?.update(this.progressDone, this.progressBytes, path.basename(destRel));

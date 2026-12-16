@@ -92,7 +92,10 @@ export default class FileClipPlugin extends Plugin implements SettingsHost {
     this.addCommand({
       id: "paste-root",
       name: "粘贴到库根目录",
-      callback: () => void this.operations.paste(this.app.vault.getRoot() as TFolder),
+      callback: () => {
+        const root = this.app.vault.getRoot();
+        if (root instanceof TFolder) void this.operations.paste(root);
+      },
     });
     this.addCommand({
       id: "confirm-external-move",
@@ -126,7 +129,8 @@ export default class FileClipPlugin extends Plugin implements SettingsHost {
   }
 
   async loadSettings(): Promise<void> {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const saved = (await this.loadData()) as Partial<FileClipSettings> | null;
+    this.settings = { ...DEFAULT_SETTINGS, ...(saved ?? {}) };
   }
 
   async saveSettings(): Promise<void> {
@@ -161,7 +165,9 @@ export default class FileClipPlugin extends Plugin implements SettingsHost {
         .setSection("fileclip")
         .onClick(() => void this.operations.writeSelection([file], true));
     });
-    const target = isFolder ? (file as TFolder) : (file.parent ?? (this.app.vault.getRoot() as TFolder));
+    const root = this.app.vault.getRoot();
+    const target = file instanceof TFolder ? file : (file.parent ?? (root instanceof TFolder ? root : null));
+    if (!target) return;
     menu.addItem((item) => {
       item
         .setTitle(isFolder ? "粘贴到此文件夹" : "粘贴到所在文件夹")

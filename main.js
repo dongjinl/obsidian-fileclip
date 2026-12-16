@@ -79,7 +79,10 @@ function absFromVault(vaultBase, rel) {
 }
 function validateWindowsName(name) {
   if (!name || name === "." || name === "..") return "E_INVALID_NAME";
-  if (/[<>:"/\\|?*\u0000-\u001f]/.test(name)) return "E_INVALID_NAME";
+  if (/[<>:"/\\|?*]/.test(name)) return "E_INVALID_NAME";
+  for (const char of name) {
+    if (char.charCodeAt(0) < 32) return "E_INVALID_NAME";
+  }
   if (/[. ]$/.test(name)) return "E_INVALID_NAME";
   if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(name)) return "E_INVALID_NAME";
   return null;
@@ -466,7 +469,7 @@ var DeletionService = class {
     }
   }
   async recycleVault(app, object) {
-    await app.vault.trash(object, false);
+    await app.fileManager.trashFile(object);
   }
 };
 
@@ -572,7 +575,7 @@ function askConfirm(app, title, message, cta = "确认", danger = false) {
         finish(true);
         modal.close();
       });
-      if (danger) confirm.setWarning();
+      if (danger) confirm.setDestructive();
       else confirm.setCta();
     };
     modal.onClose = () => {
@@ -608,21 +611,18 @@ function previewConflicts(app, rows) {
         text: "单文件可逐项选择改名 / 跳过 / 覆盖；文件夹按整包决策，不做逐文件选择。覆盖前会把同名目标移入回收站。"
       });
       const list = modal.contentEl.createDiv({ cls: "fileclip-conflict-list" });
-      const selects = [];
+      const dropdowns = [];
       for (const row of rows) {
         const line = list.createDiv({ cls: "fileclip-conflict-row" });
         const info = line.createDiv({ cls: "fileclip-conflict-info" });
         const kind = row.kind === "folder" ? "文件夹" : "文件";
         info.createEl("strong", { text: `${kind}：${row.displayName}` });
         info.createEl("span", { text: ` → ${row.targetRel || "/"}` });
-        const select = line.createEl("select");
+        const dropdown = new import_obsidian2.DropdownComponent(line);
         const options = row.kind === "folder" ? FOLDER_ACTIONS : FILE_ACTIONS;
-        for (const [value, label] of options) {
-          const option = select.createEl("option", { value });
-          option.setText(label);
-        }
-        select.value = row.action;
-        selects.push(select);
+        for (const [value, label] of options) dropdown.addOption(value, label);
+        dropdown.setValue(row.action);
+        dropdowns.push(dropdown);
       }
       const actions = modal.contentEl.createDiv({ cls: "fileclip-modal-actions" });
       new import_obsidian2.ButtonComponent(actions).setButtonText("取消").onClick(() => {
@@ -630,19 +630,17 @@ function previewConflicts(app, rows) {
         modal.close();
       });
       new import_obsidian2.ButtonComponent(actions).setButtonText("全部改名").onClick(() => {
-        selects.forEach((select, index) => {
-          if (rows[index].kind === "file" && FILE_ACTIONS.some(([v]) => v === "rename")) {
-            select.value = "rename";
-          }
+        dropdowns.forEach((dropdown, index) => {
+          if (rows[index].kind === "file") dropdown.setValue("rename");
         });
       });
       new import_obsidian2.ButtonComponent(actions).setButtonText("全部跳过").onClick(() => {
-        selects.forEach((select) => select.value = "skip");
+        dropdowns.forEach((dropdown) => dropdown.setValue("skip"));
       });
       new import_obsidian2.ButtonComponent(actions).setCta().setButtonText("应用并执行").onClick(() => {
         const decided = rows.map((row, index) => ({
           ...row,
-          action: selects[index].value
+          action: dropdowns[index].getValue()
         }));
         finish(decided);
         modal.close();
@@ -1032,7 +1030,7 @@ ${probe.samples.join("\n")}` : "";
           for (const source of externalCutSources) {
             try {
               await this.deletion.recycleExternal(source);
-            } catch (error) {
+            } catch {
               result.failed++;
               result.problems.push(`${import_node_path6.default.basename(source)}：${ERROR_MESSAGES.E_DELETE_SOURCE_FAILED}`);
             }
@@ -1134,11 +1132,7 @@ ${probe.samples.join("\n")}` : "";
       await adapter.mkdir(parent);
     }
     const bytes = await import_promises5.default.readFile(sourceAbs);
-    const buffer = bytes.buffer.slice(
-      bytes.byteOffset,
-      bytes.byteOffset + bytes.byteLength
-    );
-    await adapter.writeBinary(destRel, buffer);
+    await adapter.writeBinary(destRel, Uint8Array.from(bytes).buffer);
     this.progressDone++;
     this.progressBytes += bytes.byteLength;
     this.progress?.update(this.progressDone, this.progressBytes, import_node_path6.default.basename(destRel));
@@ -1324,10 +1318,66 @@ var FileClipSettingTab = class extends import_obsidian4.PluginSettingTab {
     this.host = host;
   }
   host;
+  /** 声明式定义，供 Obsidian 1.13+ 设置搜索索引使用。 */
+  getSettingDefinitions() {
+    return [
+      {
+        name: "单文件冲突策略",
+        desc: "目标位置已有同名文件时采用的默认动作。",
+        control: {
+          type: "dropdown",
+          key: "singleConflict",
+          options: { rename: "自动改名", skip: "跳过", overwrite: "覆盖" }
+        }
+      },
+      {
+        name: "文件夹冲突策略",
+        desc: "同名文件夹整包覆盖或整包跳过。",
+        control: {
+          type: "dropdown",
+          key: "folderConflict",
+          options: { ask: "每次询问", overwrite: "覆盖整个文件夹", skip: "跳过整个文件夹" }
+        }
+      },
+      {
+        name: "大文件阈值（MB）",
+        desc: "单次粘贴总体积超过该值时二次确认。",
+        control: { type: "text", key: "sizeThresholdMB", placeholder: "100" }
+      },
+      {
+        name: "文件数量阈值（个）",
+        desc: "单次粘贴文件数超过该值时二次确认。",
+        control: { type: "text", key: "countThreshold", placeholder: "200" }
+      },
+      {
+        name: "使用 Electron API 快速读写剪贴板",
+        desc: "开启后优先使用 Electron 读取剪贴板，失败自动回退 PowerShell。",
+        control: { type: "toggle", key: "useElectronClipboard" }
+      },
+      {
+        name: "跟随符号链接 / 目录联接点",
+        desc: "默认跳过符号链接与目录联接点。",
+        control: { type: "toggle", key: "followSymlinks" }
+      },
+      {
+        name: "启用操作日志",
+        desc: "把操作摘要写入插件目录的 operation-log.jsonl。",
+        control: { type: "toggle", key: "enableLog" }
+      }
+    ];
+  }
+  getControlValue(key) {
+    return this.host.settings[key];
+  }
+  async setControlValue(key, value) {
+    this.host.settings[key] = value;
+    await this.host.saveSettings();
+    this.display();
+  }
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h2", { text: "FileClip 设置" });
+    new import_obsidian4.Setting(containerEl).setName("FileClip").setHeading();
     new import_obsidian4.Setting(containerEl).setName("单文件冲突策略").setDesc("目标位置已有同名文件时采用的默认动作，粘贴时仍可在预览窗中逐项修改。").addDropdown((dropdown) => {
       dropdown.addOption("rename", "自动改名（追加 (1)）");
       dropdown.addOption("skip", "跳过");
@@ -1393,7 +1443,7 @@ var FileClipSettingTab = class extends import_obsidian4.PluginSettingTab {
     });
     if (this.host.settings.enableLog) {
       new import_obsidian4.Setting(containerEl).setName("清空操作日志").setDesc("删除插件目录下的 operation-log.jsonl。").addButton((button) => {
-        button.setButtonText("清空").setWarning().onClick(async () => {
+        button.setButtonText("清空").setDestructive().onClick(async () => {
           await this.host.clearLog();
         });
       });
@@ -1468,7 +1518,10 @@ var FileClipPlugin = class extends import_obsidian5.Plugin {
     this.addCommand({
       id: "paste-root",
       name: "粘贴到库根目录",
-      callback: () => void this.operations.paste(this.app.vault.getRoot())
+      callback: () => {
+        const root = this.app.vault.getRoot();
+        if (root instanceof import_obsidian5.TFolder) void this.operations.paste(root);
+      }
     });
     this.addCommand({
       id: "confirm-external-move",
@@ -1499,7 +1552,8 @@ var FileClipPlugin = class extends import_obsidian5.Plugin {
     this.lastMenuTarget = null;
   }
   async loadSettings() {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const saved = await this.loadData();
+    this.settings = { ...DEFAULT_SETTINGS, ...saved ?? {} };
   }
   async saveSettings() {
     await this.saveData(this.settings);
@@ -1518,7 +1572,9 @@ var FileClipPlugin = class extends import_obsidian5.Plugin {
     menu.addItem((item) => {
       item.setTitle(isFolder ? "剪切文件夹到系统剪贴板" : "剪切文件到系统剪贴板").setIcon("scissors").setSection("fileclip").onClick(() => void this.operations.writeSelection([file], true));
     });
-    const target = isFolder ? file : file.parent ?? this.app.vault.getRoot();
+    const root = this.app.vault.getRoot();
+    const target = file instanceof import_obsidian5.TFolder ? file : file.parent ?? (root instanceof import_obsidian5.TFolder ? root : null);
+    if (!target) return;
     menu.addItem((item) => {
       item.setTitle(isFolder ? "粘贴到此文件夹" : "粘贴到所在文件夹").setIcon("clipboard").setSection("fileclip").onClick(() => void this.operations.paste(target));
     });

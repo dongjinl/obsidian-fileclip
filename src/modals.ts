@@ -1,5 +1,6 @@
 import {
   ButtonComponent,
+  DropdownComponent,
   Modal,
   type App,
 } from "obsidian";
@@ -39,7 +40,7 @@ export function askConfirm(
         finish(true);
         modal.close();
       });
-      if (danger) confirm.setWarning();
+      if (danger) confirm.setDestructive();
       else confirm.setCta();
     };
     modal.onClose = () => {
@@ -82,21 +83,18 @@ export function previewConflicts(
       });
 
       const list = modal.contentEl.createDiv({ cls: "fileclip-conflict-list" });
-      const selects: HTMLSelectElement[] = [];
+      const dropdowns: DropdownComponent[] = [];
       for (const row of rows) {
         const line = list.createDiv({ cls: "fileclip-conflict-row" });
         const info = line.createDiv({ cls: "fileclip-conflict-info" });
         const kind = row.kind === "folder" ? "文件夹" : "文件";
         info.createEl("strong", { text: `${kind}：${row.displayName}` });
         info.createEl("span", { text: ` → ${row.targetRel || "/"}` });
-        const select = line.createEl("select");
+        const dropdown = new DropdownComponent(line);
         const options = row.kind === "folder" ? FOLDER_ACTIONS : FILE_ACTIONS;
-        for (const [value, label] of options) {
-          const option = select.createEl("option", { value });
-          option.setText(label);
-        }
-        select.value = row.action;
-        selects.push(select);
+        for (const [value, label] of options) dropdown.addOption(value, label);
+        dropdown.setValue(row.action);
+        dropdowns.push(dropdown);
       }
 
       const actions = modal.contentEl.createDiv({ cls: "fileclip-modal-actions" });
@@ -109,16 +107,14 @@ export function previewConflicts(
       new ButtonComponent(actions)
         .setButtonText("全部改名")
         .onClick(() => {
-          selects.forEach((select, index) => {
-            if (rows[index].kind === "file" && FILE_ACTIONS.some(([v]) => v === "rename")) {
-              select.value = "rename";
-            }
+          dropdowns.forEach((dropdown, index) => {
+            if (rows[index].kind === "file") dropdown.setValue("rename");
           });
         });
       new ButtonComponent(actions)
         .setButtonText("全部跳过")
         .onClick(() => {
-          selects.forEach((select) => (select.value = "skip"));
+          dropdowns.forEach((dropdown) => dropdown.setValue("skip"));
         });
       new ButtonComponent(actions)
         .setCta()
@@ -126,7 +122,7 @@ export function previewConflicts(
         .onClick(() => {
           const decided = rows.map((row, index) => ({
             ...row,
-            action: selects[index].value as never,
+            action: dropdowns[index].getValue() as never,
           })) as ConflictRow[];
           finish(decided);
           modal.close();

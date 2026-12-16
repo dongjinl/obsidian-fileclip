@@ -44,7 +44,10 @@ export function absFromVault(vaultBase: string, rel: string): string {
 /** Windows 名称预检；返回错误码表示不可用。 */
 export function validateWindowsName(name: string): ErrorCode | null {
   if (!name || name === "." || name === "..") return "E_INVALID_NAME";
-  if (/[<>:"/\\|?*\u0000-\u001f]/.test(name)) return "E_INVALID_NAME";
+  if (/[<>:"/\\|?*]/.test(name)) return "E_INVALID_NAME";
+  for (const char of name) {
+    if (char.charCodeAt(0) < 32) return "E_INVALID_NAME";
+  }
   if (/[. ]$/.test(name)) return "E_INVALID_NAME";
   if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(name)) return "E_INVALID_NAME";
   return null;

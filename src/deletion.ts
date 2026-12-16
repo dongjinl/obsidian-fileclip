@@ -59,6 +59,6 @@ export class DeletionService {
   }
 
   async recycleVault(app: App, object: TAbstractFile): Promise<void> {
-    await app.vault.trash(object, false);
+    await app.fileManager.trashFile(object);
   }
 }
