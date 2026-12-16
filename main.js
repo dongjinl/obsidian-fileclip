@@ -617,7 +617,7 @@ function previewConflicts(app, rows) {
         const info = line.createDiv({ cls: "fileclip-conflict-info" });
         const kind = row.kind === "folder" ? "文件夹" : "文件";
         info.createEl("strong", { text: `${kind}：${row.displayName}` });
-        info.createEl("span", { text: ` → ${row.targetRel || "/"}` });
+        info.createSpan({ text: ` → ${row.targetRel || "/"}` });
         const dropdown = new import_obsidian2.DropdownComponent(line);
         const options = row.kind === "folder" ? FOLDER_ACTIONS : FILE_ACTIONS;
         for (const [value, label] of options) dropdown.addOption(value, label);
@@ -635,7 +635,9 @@ function previewConflicts(app, rows) {
         });
       });
       new import_obsidian2.ButtonComponent(actions).setButtonText("全部跳过").onClick(() => {
-        dropdowns.forEach((dropdown) => dropdown.setValue("skip"));
+        dropdowns.forEach((dropdown) => {
+          dropdown.setValue("skip");
+        });
       });
       new import_obsidian2.ButtonComponent(actions).setCta().setButtonText("应用并执行").onClick(() => {
         const decided = rows.map((row, index) => ({
@@ -1318,7 +1320,6 @@ var FileClipSettingTab = class extends import_obsidian4.PluginSettingTab {
     this.host = host;
   }
   host;
-  /** 声明式定义，供 Obsidian 1.13+ 设置搜索索引使用。 */
   getSettingDefinitions() {
     return [
       {
@@ -1363,6 +1364,14 @@ var FileClipSettingTab = class extends import_obsidian4.PluginSettingTab {
         name: "启用操作日志",
         desc: "把操作摘要写入插件目录的 operation-log.jsonl。",
         control: { type: "toggle", key: "enableLog" }
+      },
+      {
+        name: "清空操作日志",
+        desc: "删除插件目录下的 operation-log.jsonl。",
+        visible: () => this.host.settings.enableLog,
+        action: () => {
+          void this.host.clearLog();
+        }
       }
     ];
   }
@@ -1372,82 +1381,7 @@ var FileClipSettingTab = class extends import_obsidian4.PluginSettingTab {
   async setControlValue(key, value) {
     this.host.settings[key] = value;
     await this.host.saveSettings();
-    this.display();
-  }
-  display() {
-    const { containerEl } = this;
-    containerEl.empty();
-    new import_obsidian4.Setting(containerEl).setName("FileClip").setHeading();
-    new import_obsidian4.Setting(containerEl).setName("单文件冲突策略").setDesc("目标位置已有同名文件时采用的默认动作，粘贴时仍可在预览窗中逐项修改。").addDropdown((dropdown) => {
-      dropdown.addOption("rename", "自动改名（追加 (1)）");
-      dropdown.addOption("skip", "跳过");
-      dropdown.addOption("overwrite", "覆盖（执行前二次确认）");
-      dropdown.setValue(this.host.settings.singleConflict);
-      dropdown.onChange(async (value) => {
-        this.host.settings.singleConflict = value;
-        await this.host.saveSettings();
-      });
-    });
-    new import_obsidian4.Setting(containerEl).setName("文件夹冲突策略").setDesc("同名文件夹按整包覆盖或整包跳过，不做逐文件决策；每次询问会在粘贴时弹出选择。").addDropdown((dropdown) => {
-      dropdown.addOption("ask", "每次询问");
-      dropdown.addOption("overwrite", "覆盖整个文件夹");
-      dropdown.addOption("skip", "跳过整个文件夹");
-      dropdown.setValue(this.host.settings.folderConflict);
-      dropdown.onChange(async (value) => {
-        this.host.settings.folderConflict = value;
-        await this.host.saveSettings();
-      });
-    });
-    new import_obsidian4.Setting(containerEl).setName("大文件阈值（MB）").setDesc("单次粘贴涉及的文件总体积超过该值时，执行前二次确认。默认 100 MB。").addText((text) => {
-      text.setPlaceholder("100").setValue(String(this.host.settings.sizeThresholdMB));
-      text.onChange(async (value) => {
-        const parsed = Number(value);
-        if (Number.isFinite(parsed) && parsed >= 0) {
-          this.host.settings.sizeThresholdMB = parsed;
-          await this.host.saveSettings();
-        }
-      });
-    });
-    new import_obsidian4.Setting(containerEl).setName("文件数量阈值（个）").setDesc("单次粘贴涉及的文件总数超过该值时，执行前二次确认。默认 200 个。").addText((text) => {
-      text.setPlaceholder("200").setValue(String(this.host.settings.countThreshold));
-      text.onChange(async (value) => {
-        const parsed = Number(value);
-        if (Number.isFinite(parsed) && parsed >= 0) {
-          this.host.settings.countThreshold = Math.floor(parsed);
-          await this.host.saveSettings();
-        }
-      });
-    });
-    new import_obsidian4.Setting(containerEl).setName("使用 Electron API 快速读写剪贴板").setDesc(
-      "开启后优先从 Electron 直接读取剪贴板文件列表与操作标记，省去启动 PowerShell 子进程的开销；写入时会校验系统剪贴板的 CF_HDROP 视图，失败自动回退 PowerShell。该功能只影响剪贴板读写方式，不改变文件操作逻辑。"
-    ).addToggle((toggle) => {
-      toggle.setValue(this.host.settings.useElectronClipboard);
-      toggle.onChange(async (value) => {
-        this.host.settings.useElectronClipboard = value;
-        await this.host.saveSettings();
-      });
-    });
-    new import_obsidian4.Setting(containerEl).setName("跟随符号链接 / 目录联接点").setDesc("默认关闭：跳过符号链接与目录联接点并记录提示；开启后按目标对象处理。隐藏文件始终纳入。").addToggle((toggle) => {
-      toggle.setValue(this.host.settings.followSymlinks);
-      toggle.onChange(async (value) => {
-        this.host.settings.followSymlinks = value;
-        await this.host.saveSettings();
-      });
-    });
-    new import_obsidian4.Setting(containerEl).setName("启用操作日志").setDesc("把操作摘要写入插件目录下的 operation-log.jsonl（最多保留 500 条），不写入库内笔记。").addToggle((toggle) => {
-      toggle.setValue(this.host.settings.enableLog);
-      toggle.onChange(async (value) => {
-        this.host.settings.enableLog = value;
-        await this.host.saveSettings();
-      });
-    });
-    if (this.host.settings.enableLog) {
-      new import_obsidian4.Setting(containerEl).setName("清空操作日志").setDesc("删除插件目录下的 operation-log.jsonl。").addButton((button) => {
-        button.setButtonText("清空").setDestructive().onClick(async () => {
-          await this.host.clearLog();
-        });
-      });
-    }
+    this.update();
   }
 };
 

@@ -89,7 +89,7 @@ export function previewConflicts(
         const info = line.createDiv({ cls: "fileclip-conflict-info" });
         const kind = row.kind === "folder" ? "文件夹" : "文件";
         info.createEl("strong", { text: `${kind}：${row.displayName}` });
-        info.createEl("span", { text: ` → ${row.targetRel || "/"}` });
+        info.createSpan({ text: ` → ${row.targetRel || "/"}` });
         const dropdown = new DropdownComponent(line);
         const options = row.kind === "folder" ? FOLDER_ACTIONS : FILE_ACTIONS;
         for (const [value, label] of options) dropdown.addOption(value, label);
@@ -114,7 +114,9 @@ export function previewConflicts(
       new ButtonComponent(actions)
         .setButtonText("全部跳过")
         .onClick(() => {
-          dropdowns.forEach((dropdown) => dropdown.setValue("skip"));
+          dropdowns.forEach((dropdown) => {
+            dropdown.setValue("skip");
+          });
         });
       new ButtonComponent(actions)
         .setCta()
