@@ -1,6 +1,6 @@
 {
   "name": "obsidian-fileclip",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Obsidian 文件复制/剪切/粘贴插件：与 Windows 资源管理器互操作，支持文件与文件夹。",
   "scripts": {
