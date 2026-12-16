@@ -1,6 +1,6 @@
 # FileClip — Obsidian 文件复制 / 剪切 / 粘贴
 
-English | [中文](README.md)
+[English](README.md) | 中文
 
 FileClip 为 Obsidian 增加原生的文件与文件夹复制、剪切、粘贴能力，通过 Windows 系统剪贴板在笔记库与资源管理器之间架起桥梁。
 
